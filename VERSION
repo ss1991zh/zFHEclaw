@@ -1,20 +1,64 @@
 ClawWorker LangGraph Agent
 
-v0.3.0  (2026-05-17)
+v0.4.0  (2026-05-21)
 
-变更:
-- Skill 接入 Agent（OpenClaw 式渐进披露）
-  · system prompt 注入技能目录 <available_skills>
-  · read_skill / read_skill_file 工具
-- run_python 工具：在 .venv-fhe 执行，支持密态计算
-- 已接入 5 个 FHE 技能（zfhe / henumpy / pandaseal / helearn / hetorch）
-- vendor/fhe-runtime：4 个密态计算 Python 包
-- FHE 密钥管理（配置中心拖拽上传 → 自动软链 vendor 包）
-- Skill 管理支持文件夹拖拽 + 多技能 + 关联文件 + 格式校验
-- 端到端验证：密文→计算→明文 全过程可见
+变更（核心：附件 / 文件交付 / 涉密流水线 / 交互打磨）:
+
+附件
+- 附件上传：点击回形针 + 任意位置拖拽，支持同时添加多个文件，
+  并行上传 + 独立进度芯片；输入框上方芯片列与回形针左对齐
+- 拖拽蒙层换成线性"上传"扁平 SVG 图标
+- 用户气泡下方"附件：xxx"用线性回形针 SVG 替代 emoji
+- 后端 /api/upload 多文件批量接收，按会话存到 data/uploads/
+
+涉密附件流水线
+- 任务涉及加密/密文/密态/隐私保护时强制：
+  ct（crypto_toolkit）加密附件 → ps（pandaseal）密文运算 →
+  仅汇总结果 ct.decrypt 展示；禁止 read_file/pandas 直接打开明文
+
+excel-handler skill + 文件交付
+- 任何"做表 / 导出 / 汇总到 xlsx"任务统一调 excel-handler skill，
+  新文件保存到 ~/Downloads/，文件名含时间戳
+- 密态计算结果默认写入新 ~/Downloads/.xlsx，
+  含 openpyxl.chart 嵌入的柱状/折线图（与回答 ```chart``` 同源）
+- run_python 输出 ```file 路径``` 围栏 → 前端渲染为蓝色
+  "查看文件"卡片，点击新标签页打开
+- GET /api/file 白名单（仅 ~/Downloads 与 data/uploads），
+  拒路径穿越 / 越界（403）
+
+发送 / 停止 / 输入交互
+- 发送按钮在生成中切换为浅灰扁平"禁止"按钮（圆+斜杠），
+  与发送按钮等宽（78px）；点击立即取消本地 SSE + 释放后台 job
+- 生成中输入框禁用并失焦；输入法（拼音/五笔）组词期间按
+  回车不触发发送（isComposing/keyCode 229）
+
+执行动效
+- 占位指示器改极简蓝色半弧旋转环（var(--blue), stroke=2.6 圆头），
+  已用时长字体同步改蓝，纯线性 360° 自转
+
+刷新不中断
+- chat_stream 改为后台线程跑 ag.stream：刷新/断连不丢回答
+- 新增 GET /api/chat/inflight/{sid}（含 elapsed）+
+  GET /api/chat/stream/{sid}（事件回放 + 续传）+
+  POST /api/chat/cancel/{sid}
+- selectSession 自动检测并续接，已用时长接续计时
+
+自动追踪最新
+- followTail：滚到底自动追踪新内容；滚轮上翻立刻取消追踪；
+  滚回底部自动恢复；发送/切换会话强制重置追踪
+
+空回复智能兜底
+- 模型仅调工具不出文字时，自动从最后一个 tool-result 抽取
+  "=== 解密后的明文 ===" 块（或末尾 500 字符）作为回答，
+  不再回落到无信息的"（无回复）"
+
+其它
+- 欢迎页示例改为 3 个密态计算（FHE 路由演示）
+- Markdown 单格装饰性表格自动清洗
 
 历史版本:
+- v0.3.0  Skill 接入 + 密态计算执行
 - v0.2.0  Markdown 渲染 + 布局 + 配置中心
 - v0.1.0  LangGraph 多会话 Web UI 初版
 
-注: data/（apikey/会话/用量/密钥）与 .venv* 不入库。
+注: data/（apikey/会话/用量/密钥/上传附件/checkpoint）与 .venv* 不入库。
